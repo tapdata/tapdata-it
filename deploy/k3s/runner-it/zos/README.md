@@ -15,3 +15,6 @@ runner image, Maven seed, Nexus trust and registration credential. Mount the IBM
 client certificate bundle and its password as keys `client.p12` and `passphrase`
 of the `zos-it-vpn` Secret in namespace `tapdata-it`. Only the VPN sidecar
 mounts that Secret. Renew the certificate before it expires.
+
+The test runner reads the OAuth client pair from the dedicated `zos-it-reader`
+Secret (keys `readerClientId` and `readerClientSecret`).
