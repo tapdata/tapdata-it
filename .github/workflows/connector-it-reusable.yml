@@ -286,7 +286,8 @@ jobs:
     needs: analyze
     if: needs.analyze.outputs.has_changes == 'true'
     runs-on: ${{ github.repository == 'tapdata/tapdata-connectors-enterprise' && matrix.connector == 'connectors/db2z-connector' && 'tapdata-it-zos' || 'tapdata-it' }}
-    timeout-minutes: 90
+    # Live z/OS CDC coverage runs sequentially against a shared mainframe.
+    timeout-minutes: ${{ github.repository == 'tapdata/tapdata-connectors-enterprise' && matrix.connector == 'connectors/db2z-connector' && 180 || 90 }}
     strategy:
       fail-fast: false
       matrix:
