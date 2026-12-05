@@ -497,6 +497,8 @@ jobs:
       - name: Run integration tests
         uses: tapdata/tapdata-it/.github/actions/maven-retry@main
         env:
+          # Preserve the first full z/OS report within the job timeout.
+          MAVEN_RETRY_MAX_ATTEMPTS: ${{ github.repository == 'tapdata/tapdata-connectors-enterprise' && matrix.connector == 'connectors/db2z-connector' && '1' || '3' }}
           CONNECTOR_IT_DBFORGE_URL: ${{ inputs.dbforge_url }}
           CONNECTOR_IT_DBFORGE_TOKEN: ${{ secrets.CONNECTOR_IT_DBFORGE_TOKEN }}
           CONNECTOR_IT_DBFORGE_ENDPOINT_SCOPE: internal
