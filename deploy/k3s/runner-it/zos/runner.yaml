@@ -104,7 +104,6 @@ spec:
                 - {name: DISABLE_AUTO_UPDATE, value: '1'}
                 - {name: UNSET_CONFIG_VARS, value: 'true'}
                 - {name: DISABLE_AUTOMATIC_DEREGISTRATION, value: 'true'}
-                - {name: ACTIONS_RUNNER_HOOK_JOB_STARTED, value: /scripts/preflight.sh}
                 - {name: https_proxy, value: *proxy}
                 - {name: http_proxy, value: *proxy}
                 - {name: no_proxy, value: 'localhost,127.0.0.1,172.19.9.250,nexus.tapdata.net,fileserver.tapdata.net,.svc,.cluster.local,.internal.tapdata.io'}

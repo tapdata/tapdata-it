@@ -314,6 +314,35 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Connect to the z/OS VPN and verify the configured endpoints
+        if: github.repository == 'tapdata/tapdata-connectors-enterprise' && matrix.connector == 'connectors/db2z-connector'
+        shell: bash
+        run: |
+          python3 - <<'PYTHON'
+          import json
+          import socket
+          import time
+          from pathlib import Path
+
+          fixture = Path("connectors/db2z-connector/src/it/resources/config/zos-connection.json")
+          config = json.loads(fixture.read_text())
+          host = config["host"]
+          if host != "172.19.9.250":
+              raise SystemExit("The z/OS fixture host does not match the Pod's VPN route")
+          Path("/signal/connect").touch()
+          deadline = time.monotonic() + 120
+          for service, port in (("DDF", config["port"]), ("CDC Reader", config["cdcPort"])):
+              while True:
+                  try:
+                      with socket.create_connection((host, int(port)), timeout=3):
+                          break
+                  except OSError as exc:
+                      if time.monotonic() >= deadline:
+                          raise SystemExit(f"{service} at {host}:{port} unreachable: {exc}")
+                      time.sleep(1)
+              print(f"{service} reachable at {host}:{port}", flush=True)
+          PYTHON
+
       - name: Compute connector short name
         id: name
         shell: bash

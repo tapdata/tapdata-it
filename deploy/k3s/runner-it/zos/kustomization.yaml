@@ -4,4 +4,4 @@ namespace: tapdata-it
 resources: [runner.yaml]
 configMapGenerator:
   - name: zos-runner-scripts
-    files: [vpn.sh, routes.sh, preflight.sh]
+    files: [vpn.sh, routes.sh]
