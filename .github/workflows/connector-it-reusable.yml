@@ -285,7 +285,7 @@ jobs:
     name: IT - ${{ matrix.connector }}
     needs: analyze
     if: needs.analyze.outputs.has_changes == 'true'
-    runs-on: tapdata-it
+    runs-on: ${{ github.repository == 'tapdata/tapdata-connectors-enterprise' && matrix.connector == 'connectors/db2z-connector' && 'tapdata-it-zos' || 'tapdata-it' }}
     timeout-minutes: 90
     strategy:
       fail-fast: false
@@ -294,6 +294,7 @@ jobs:
     steps:
       # 第零步：启动 ssh SOCKS 代理并配置 git（同 analyze job，checkout 与后续 mvn 拉依赖均需外网）
       - name: Start SOCKS proxy and configure git
+        if: ${{ !(github.repository == 'tapdata/tapdata-connectors-enterprise' && matrix.connector == 'connectors/db2z-connector') }}
         shell: bash
         run: |
           set -euo pipefail
@@ -551,7 +552,7 @@ jobs:
           fi
 
       - name: Stop SOCKS proxy
-        if: always()
+        if: always() && !(github.repository == 'tapdata/tapdata-connectors-enterprise' && matrix.connector == 'connectors/db2z-connector')
         shell: bash
         run: |
           pkill -f 'ssh .*-D 1234' || true

@@ -1,0 +1,125 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: runner-it-zos
+spec:
+  schedule: "* * * * *"
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 45
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      ttlSecondsAfterFinished: 300
+      template:
+        metadata:
+          labels:
+            app: runner-it-zos
+            app.kubernetes.io/component: github-runner
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          nodeSelector:
+            kubernetes.io/hostname: tapserver193
+          hostAliases:
+            - ip: 192.168.1.184
+              hostnames: [nexus.tapdata.net, fileserver.tapdata.net]
+          initContainers:
+            - name: prepare-runner
+              image: &runnerImage harbor.internal.tapdata.io/tapdata/github-action-runner:5.12
+              command: [/bin/bash, -ec]
+              args:
+                - |
+                  set -o pipefail
+                  umask 077
+                  dir=/cache/_runner-cache/zos-exclusive
+                  mkdir -p "$dir"
+                  if [[ ! -e "$dir/.seeded" ]]; then
+                    cp -a --reflink=always /cache/repository "$dir/"
+                    touch "$dir/.seeded"
+                  fi
+                  cp /cache/settings.xml "$dir/settings.xml"
+                  /token.sh | jq -er '.token | select(length > 0)' >/registration/token
+              env:
+                - name: ACCESS_TOKEN
+                  valueFrom:
+                    secretKeyRef: {name: runner-it-auth, key: ACCESS_TOKEN}
+                - {name: RUNNER_SCOPE, value: repo}
+                - {name: REPO_URL, value: &repo 'https://github.com/tapdata/tapdata-connectors-enterprise'}
+                - {name: https_proxy, value: &proxy 'http://192.168.1.193:3128'}
+              volumeMounts:
+                - {name: cache, mountPath: /cache}
+                - {name: registration, mountPath: /registration}
+            - name: vpn
+              restartPolicy: Always
+              image: docker.io/local/zos-it-vpn:1
+              imagePullPolicy: Never
+              command: [/scripts/vpn.sh]
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities: {drop: [ALL], add: [NET_ADMIN]}
+              volumeMounts:
+                - {name: scripts, mountPath: /scripts, readOnly: true}
+                - {name: tun, mountPath: /dev/net/tun}
+                - {name: vpn-credentials, mountPath: /vpn, readOnly: true}
+                - {name: vpn-runtime, mountPath: /run/vpn}
+                - {name: signal, mountPath: /signal, readOnly: true}
+          containers:
+            - name: runner
+              image: *runnerImage
+              command: [/usr/bin/dumb-init, /bin/bash, -ec]
+              args:
+                - |
+                  bash /opt/tapdata-runner-trust/install-trust.sh
+                  git config --global http.https://github.com/.proxy "$https_proxy"
+                  export RUNNER_TOKEN="$(cat /registration/token)"
+                  rm /registration/token
+                  exec /entrypoint.sh ./bin/Runner.Listener run --startuptype service
+              env:
+                - {name: RUN_AS_ROOT, value: 'true'}
+                - {name: RUNNER_SCOPE, value: repo}
+                - {name: REPO_URL, value: *repo}
+                - {name: LABELS, value: tapdata-it-zos}
+                - {name: RUNNER_NAME_PREFIX, value: tapdata-it-zos}
+                - {name: EPHEMERAL, value: 'true'}
+                - {name: NO_DEFAULT_LABELS, value: 'true'}
+                - {name: DISABLE_AUTO_UPDATE, value: '1'}
+                - {name: UNSET_CONFIG_VARS, value: 'true'}
+                - {name: DISABLE_AUTOMATIC_DEREGISTRATION, value: 'true'}
+                - {name: ACTIONS_RUNNER_HOOK_JOB_STARTED, value: /scripts/preflight.sh}
+                - {name: https_proxy, value: *proxy}
+                - {name: http_proxy, value: *proxy}
+                - {name: no_proxy, value: 'localhost,127.0.0.1,172.19.9.250,nexus.tapdata.net,fileserver.tapdata.net,.svc,.cluster.local,.internal.tapdata.io'}
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities: {drop: [NET_RAW]}
+              resources:
+                requests: {cpu: '1', memory: 2Gi}
+                limits: {cpu: '4', memory: 12Gi}
+              volumeMounts:
+                - {name: registration, mountPath: /registration}
+                - {name: scripts, mountPath: /scripts, readOnly: true}
+                - {name: signal, mountPath: /signal}
+                - {name: cache, mountPath: /root/.m2, subPath: _runner-cache/zos-exclusive}
+                - {name: trust, mountPath: /opt/tapdata-runner-trust, readOnly: true}
+                - {name: java-trust, mountPath: /usr/java/jdk-17.0.12/lib/security/cacerts, subPath: cacerts, readOnly: true}
+          volumes:
+            - name: scripts
+              configMap: {name: zos-runner-scripts, defaultMode: 0555}
+            - name: registration
+              emptyDir: {medium: Memory}
+            - name: signal
+              emptyDir: {}
+            - name: vpn-runtime
+              emptyDir: {medium: Memory}
+            - name: vpn-credentials
+              secret: {secretName: zos-it-vpn, defaultMode: 0400}
+            - name: tun
+              hostPath: {path: /dev/net/tun, type: CharDevice}
+            - name: cache
+              persistentVolumeClaim: {claimName: runner-maven-cache}
+            - name: trust
+              configMap: {name: runner-nexus-trust-root-v1}
+            - name: java-trust
+              secret: {secretName: runner-it-truststore-v2}

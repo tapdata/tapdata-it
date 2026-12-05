@@ -1,0 +1,17 @@
+# Db2 for z/OS integration runner
+
+The enterprise connector matrix sends only db2z to the repository-scoped
+`tapdata-it-zos` runner. The CronJob keeps one single-job runner available.
+After GitHub assigns work, the job-start hook wakes the native VPN sidecar.
+The sidecar installs a host route for 172.19.9.250 inside the Pod and leaves
+DNS and the default route alone. DDF uses TCP 5045 and Manager uses TCP 9443.
+Kubernetes stops the sidecar when the runner exits and removes the completed Job
+after five minutes. The next runner gets a new Pod and network namespace.
+
+Build the sidecar from the included Dockerfile and import
+`docker.io/local/zos-it-vpn:1` into k3s containerd on tapserver193 before applying
+`kubectl apply -k deploy/k3s/runner-it/zos`. The runner reuses the existing IT
+runner image, Maven seed, Nexus trust and registration credential. Mount the IBM
+client certificate bundle and its password as keys `client.p12` and `passphrase`
+of the `zos-it-vpn` Secret in namespace `tapdata-it`. Only the VPN sidecar
+mounts that Secret. Renew the certificate before it expires.
