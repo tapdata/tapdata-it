@@ -39,12 +39,29 @@ spec:
                     cp -a --reflink=always /cache/repository "$dir/"
                     touch "$dir/.seeded"
                   fi
-                  cp /cache/settings.xml "$dir/settings.xml"
+                  python3 - /cache/settings.xml "$dir/settings.xml" <<'PYTHON'
+                  import sys
+                  import xml.etree.ElementTree as ET
+                  tree = ET.parse(sys.argv[1])
+                  root = tree.getroot()
+                  ns = root.tag[:-len("settings")]
+                  mirrors = root.find(ns + "mirrors")
+                  if mirrors is None:
+                      mirrors = ET.SubElement(root, ns + "mirrors")
+                  for old in list(mirrors):
+                      if old.findtext(ns + "id") == "tapdata-nexus":
+                          mirrors.remove(old)
+                  mirror = ET.SubElement(mirrors, ns + "mirror")
+                  for tag, value in (("id", "tapdata-nexus"), ("mirrorOf", "*"),
+                                     ("url", "https://nexus.tapdata.net/repository/maven-public/")):
+                      ET.SubElement(mirror, ns + tag).text = value
+                  tree.write(sys.argv[2], encoding="utf-8")
+                  PYTHON
                   /token.sh | jq -er '.token | select(length > 0)' >/registration/token
               env:
                 - name: ACCESS_TOKEN
                   valueFrom:
-                    secretKeyRef: {name: runner-it-auth, key: ACCESS_TOKEN}
+                    secretKeyRef: {name: runner-github-token, key: GITHUB_TOKEN}
                 - {name: RUNNER_SCOPE, value: repo}
                 - {name: REPO_URL, value: &repo 'https://github.com/tapdata/tapdata-connectors-enterprise'}
                 - {name: https_proxy, value: &proxy 'http://192.168.1.193:3128'}
@@ -71,7 +88,7 @@ spec:
               command: [/usr/bin/dumb-init, /bin/bash, -ec]
               args:
                 - |
-                  bash /opt/tapdata-runner-trust/install-trust.sh
+                  bash /opt/tapdata-runner-trust/install-nexus-root.sh
                   git config --global http.https://github.com/.proxy "$https_proxy"
                   export RUNNER_TOKEN="$(cat /registration/token)"
                   rm /registration/token
