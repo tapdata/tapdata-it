@@ -285,8 +285,9 @@ jobs:
     name: IT - ${{ matrix.connector }}
     needs: analyze
     if: needs.analyze.outputs.has_changes == 'true'
-    runs-on: tapdata-it
-    timeout-minutes: 90
+    runs-on: ${{ github.repository == 'tapdata/tapdata-connectors-enterprise' && matrix.connector == 'connectors/db2z-connector' && 'tapdata-it-zos' || 'tapdata-it' }}
+    # Live z/OS CDC coverage runs sequentially against a shared mainframe.
+    timeout-minutes: ${{ github.repository == 'tapdata/tapdata-connectors-enterprise' && matrix.connector == 'connectors/db2z-connector' && 180 || 90 }}
     strategy:
       fail-fast: false
       matrix:
@@ -294,6 +295,7 @@ jobs:
     steps:
       # 第零步：启动 ssh SOCKS 代理并配置 git（同 analyze job，checkout 与后续 mvn 拉依赖均需外网）
       - name: Start SOCKS proxy and configure git
+        if: ${{ !(github.repository == 'tapdata/tapdata-connectors-enterprise' && matrix.connector == 'connectors/db2z-connector') }}
         shell: bash
         run: |
           set -euo pipefail
@@ -312,6 +314,35 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      - name: Connect to the z/OS VPN and verify the configured endpoints
+        if: github.repository == 'tapdata/tapdata-connectors-enterprise' && matrix.connector == 'connectors/db2z-connector'
+        shell: bash
+        run: |
+          python3 - <<'PYTHON'
+          import json
+          import socket
+          import time
+          from pathlib import Path
+
+          fixture = Path("connectors/db2z-connector/src/it/resources/config/zos-connection.json")
+          config = json.loads(fixture.read_text())
+          host = config["host"]
+          if host != "172.19.9.250":
+              raise SystemExit("The z/OS fixture host does not match the Pod's VPN route")
+          Path("/signal/connect").touch()
+          deadline = time.monotonic() + 120
+          for service, port in (("DDF", config["port"]), ("CDC Reader", config["cdcPort"])):
+              while True:
+                  try:
+                      with socket.create_connection((host, int(port)), timeout=3):
+                          break
+                  except OSError as exc:
+                      if time.monotonic() >= deadline:
+                          raise SystemExit(f"{service} at {host}:{port} unreachable: {exc}")
+                      time.sleep(1)
+              print(f"{service} reachable at {host}:{port}", flush=True)
+          PYTHON
 
       - name: Compute connector short name
         id: name
@@ -496,6 +527,8 @@ jobs:
       - name: Run integration tests
         uses: tapdata/tapdata-it/.github/actions/maven-retry@main
         env:
+          # Preserve the first full z/OS report within the job timeout.
+          MAVEN_RETRY_MAX_ATTEMPTS: ${{ github.repository == 'tapdata/tapdata-connectors-enterprise' && matrix.connector == 'connectors/db2z-connector' && '1' || '3' }}
           CONNECTOR_IT_DBFORGE_URL: ${{ inputs.dbforge_url }}
           CONNECTOR_IT_DBFORGE_TOKEN: ${{ secrets.CONNECTOR_IT_DBFORGE_TOKEN }}
           CONNECTOR_IT_DBFORGE_ENDPOINT_SCOPE: internal
@@ -551,7 +584,7 @@ jobs:
           fi
 
       - name: Stop SOCKS proxy
-        if: always()
+        if: always() && !(github.repository == 'tapdata/tapdata-connectors-enterprise' && matrix.connector == 'connectors/db2z-connector')
         shell: bash
         run: |
           pkill -f 'ssh .*-D 1234' || true
