@@ -18,4 +18,10 @@ mounts that Secret. Renew the certificate before it expires.
 
 The test runner reads the OAuth client pair from the dedicated `zos-it-reader`
 Secret (keys `readerClientId` and `readerClientSecret`). The runner reads
-the JDBC password from key `password` in Secret `zos-it-jdbc`.
+the JDBC password from key `password` in Secret `zos-it-jdbc`. Before applying the runner manifests, create this Secret from a file containing the password without a trailing newline.
+
+```sh
+kubectl -n tapdata-it create secret generic zos-it-jdbc --from-file=password=/secure/path/jdbc-password
+```
+
+Configure the dbforge Helm value `lease.db2zEndpointMaxTtlMinutes: 180` (or set `DBFORGE_DB2Z_ENDPOINT_MAX_TTL=180m` on the server) before enabling the three-hour z/OS job.

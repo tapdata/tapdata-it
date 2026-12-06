@@ -31,7 +31,7 @@ benchmark; override it with `connector.it.dbforge.provision.timeout.seconds` or
 | Db2 LUW | `db2/dedicated/single` |
 | Db2 for z/OS | `db2z/shared/single` (consumer VPN and credentials) |
 | SAP HANA | `hana/dedicated/single` |
-| Sybase ASE | `sybase/dedicated/single` |
+| Sybase ASE | `sybase/dedicated/single` by default and for LogMiner. Ordinary table reads and writes can use `sybase/shared/single`. |
 | DB2 for i | `as400/shared/single` |
 | Dameng | `dameng/dedicated/single` |
 | SQL Server | `sqlserver/dedicated/single` |
