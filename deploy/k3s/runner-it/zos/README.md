@@ -17,4 +17,5 @@ of the `zos-it-vpn` Secret in namespace `tapdata-it`. Only the VPN sidecar
 mounts that Secret. Renew the certificate before it expires.
 
 The test runner reads the OAuth client pair from the dedicated `zos-it-reader`
-Secret (keys `readerClientId` and `readerClientSecret`).
+Secret (keys `readerClientId` and `readerClientSecret`). The runner reads
+the JDBC password from key `password` in Secret `zos-it-jdbc`.

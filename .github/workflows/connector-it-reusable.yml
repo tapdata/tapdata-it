@@ -532,7 +532,7 @@ jobs:
           CONNECTOR_IT_DBFORGE_URL: ${{ inputs.dbforge_url }}
           CONNECTOR_IT_DBFORGE_TOKEN: ${{ secrets.CONNECTOR_IT_DBFORGE_TOKEN }}
           CONNECTOR_IT_DBFORGE_ENDPOINT_SCOPE: internal
-          CONNECTOR_IT_DBFORGE_TTL_MINUTES: '60'
+          CONNECTOR_IT_DBFORGE_TTL_MINUTES: ${{ matrix.connector == 'connectors/db2z-connector' && '180' || '60' }}
         with:
           working-directory: ${{ matrix.connector }}
           args: |
