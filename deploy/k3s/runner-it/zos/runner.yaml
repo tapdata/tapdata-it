@@ -97,6 +97,9 @@ spec:
                 - {name: RUN_AS_ROOT, value: 'true'}
                 - {name: RUNNER_SCOPE, value: repo}
                 - {name: REPO_URL, value: *repo}
+                - name: TAPDATA_ZOS_PASSWORD
+                  valueFrom:
+                    secretKeyRef: {name: zos-it-jdbc, key: password}
                 - name: TAPDATA_ZOS_READER_CLIENT_ID
                   valueFrom:
                     secretKeyRef: {name: zos-it-reader, key: readerClientId}

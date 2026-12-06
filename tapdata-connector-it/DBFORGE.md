@@ -27,12 +27,21 @@ benchmark; override it with `connector.it.dbforge.provision.timeout.seconds` or
 | MySQL | `mysql/dedicated/single` |
 | MongoDB | `mongodb/dedicated/replicaset` |
 | OceanBase MySQL | `oceanbase-mysql/dedicated/single` |
+| Oracle | `oracle/shared/single` (dedicated remains selectable) |
+| Db2 LUW | `db2/dedicated/single` |
+| Db2 for z/OS | `db2z/shared/single` (consumer VPN and credentials) |
+| SAP HANA | `hana/dedicated/single` |
+| Sybase ASE | `sybase/dedicated/single` by default and for LogMiner. Ordinary table reads and writes can use `sybase/shared/single`. |
 | DB2 for i | `as400/shared/single` |
 | Dameng | `dameng/dedicated/single` |
 | SQL Server | `sqlserver/dedicated/single` |
-| OceanBase Oracle | `oceanbase-oracle/dedicated/single` |
+| OceanBase Oracle | `oceanbase-oracle/shared/single` (dedicated remains selectable) |
 | ClickHouse | `clickhouse/dedicated/single` |
 
-DB2 LUW, Oracle, and Sybase ITs keep their JSON source because the deployed DBForge capability
-set has no matching `db_type`. DBForge request failures are intentional test failures and never
-fall back to JSON silently.
+The enterprise IT classes read a per-connector mode environment variable. Set
+`CONNECTOR_IT_DAMENG_DBFORGE_MODE`, `CONNECTOR_IT_SQLSERVER_DBFORGE_MODE` or
+`CONNECTOR_IT_SYBASE_DBFORGE_MODE` to `shared` to test on their residents.
+OceanBase Oracle accepts `CONNECTOR_IT_OCEANBASE_ORACLE_DBFORGE_MODE=dedicated`.
+The ASE LogMiner uses an instance-level privileged DBCC operation. Use the dedicated
+ASE instance for that test path. The Db2 for z/OS runner pins the VPN destination
+and obtains JDBC and Reader credentials from its own Kubernetes Secrets.
