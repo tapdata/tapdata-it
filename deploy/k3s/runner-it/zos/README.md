@@ -3,7 +3,7 @@
 The enterprise connector matrix sends only db2z to the repository-scoped
 `tapdata-it-zos` runner. The CronJob keeps one single-job runner available.
 After checkout, the z/OS job wakes the VPN sidecar and probes both ports from its own connection fixture.
-The sidecar installs a host route for 172.19.9.250 inside the Pod and leaves
+The sidecar installs a host route for 172.19.9.249 inside the Pod and leaves
 DNS and the default route alone. DDF uses TCP 5045. The legacy Raw fixture uses 9443 and the Direct RBA Reader fixture uses 9444.
 Kubernetes stops the sidecar when the runner exits and removes the completed Job
 after five minutes. The next runner gets a new Pod and network namespace.

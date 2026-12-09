@@ -328,7 +328,7 @@ jobs:
           fixture = Path("connectors/db2z-connector/src/it/resources/config/zos-connection.json")
           config = json.loads(fixture.read_text())
           host = config["host"]
-          if host != "172.19.9.250":
+          if host != "172.19.9.249":
               raise SystemExit("The z/OS fixture host does not match the Pod's VPN route")
           Path("/signal/connect").touch()
           deadline = time.monotonic() + 120
