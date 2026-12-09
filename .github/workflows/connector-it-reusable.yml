@@ -315,35 +315,6 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Connect to the z/OS VPN and verify the configured endpoints
-        if: github.repository == 'tapdata/tapdata-connectors-enterprise' && matrix.connector == 'connectors/db2z-connector'
-        shell: bash
-        run: |
-          python3 - <<'PYTHON'
-          import json
-          import socket
-          import time
-          from pathlib import Path
-
-          fixture = Path("connectors/db2z-connector/src/it/resources/config/zos-connection.json")
-          config = json.loads(fixture.read_text())
-          host = config["host"]
-          if host != "172.19.9.250":
-              raise SystemExit("The z/OS fixture host does not match the Pod's VPN route")
-          Path("/signal/connect").touch()
-          deadline = time.monotonic() + 120
-          for service, port in (("DDF", config["port"]), ("CDC Reader", config["cdcPort"])):
-              while True:
-                  try:
-                      with socket.create_connection((host, int(port)), timeout=3):
-                          break
-                  except OSError as exc:
-                      if time.monotonic() >= deadline:
-                          raise SystemExit(f"{service} at {host}:{port} unreachable: {exc}")
-                      time.sleep(1)
-              print(f"{service} reachable at {host}:{port}", flush=True)
-          PYTHON
-
       - name: Compute connector short name
         id: name
         shell: bash
@@ -377,10 +348,22 @@ jobs:
           print("IT connection source=" + source)
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
               summary.write("- Connection source: `" + source + "`\n")
-              if source == "dbforge":
+              if source == "dbforge" and os.environ["CONNECTOR"] == "connectors/db2z-connector":
+                  summary.write("- Shared z/OS lease with a Pod-local VPN route.\n")
+              elif source == "dbforge":
                   summary.write("- Dedicated database lease, internal cluster endpoints; managed-service/PXC modules validate compatible base engines.\n")
           PY
           # END IT connection configuration
+
+      - name: Require the shared z/OS endpoint and VPN sidecar
+        if: github.repository == 'tapdata/tapdata-connectors-enterprise' && matrix.connector == 'connectors/db2z-connector'
+        shell: bash
+        run: |
+          set -eu
+          [[ "$CONNECTOR_IT_CONFIG_SOURCE" == dbforge && "${TAPDATA_ZOS_VPN_REQUIRED:-}" == true && -w /signal && -x /scripts/routes.sh ]] || {
+            echo "::error::z/OS requires dbforge and the isolated VPN runner"
+            exit 1
+          }
 
       # 检查 JDK 可用性：runner 镜像已预装 JDK 17（/usr/java/jdk-17.0.12），
       # 不使用 actions/setup-java 下载安装；每个 Runner 使用独立的持久化 Maven 本地仓库。

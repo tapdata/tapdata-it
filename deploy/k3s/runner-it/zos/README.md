@@ -2,9 +2,17 @@
 
 The enterprise connector matrix sends only db2z to the repository-scoped
 `tapdata-it-zos` runner. The CronJob keeps one single-job runner available.
-After checkout, the z/OS job wakes the VPN sidecar and probes both ports from its own connection fixture.
-The sidecar installs a host route for 172.19.9.250 inside the Pod and leaves
-DNS and the default route alone. DDF uses TCP 5045. The legacy Raw fixture uses 9443 and the Direct RBA Reader fixture uses 9444.
+The connector acquires one shared dbforge lease, validates its host, DDF port
+and location, then publishes the IPv4 address to /signal/endpoint. The sidecar
+accepts only unicast hosts in 172.19.9.0/24 and installs just that /32 inside
+the Pod. DNS and the default route are unchanged. JDBC excludes the leased
+host from SOCKS and Reader HTTP uses direct connections. The suite waits
+for the VPN route, DDF (5045) and the configured Reader (9444 by default)
+before passing credentials to the connector.
+
+For an address change within this subnet, update only the db2z externalHost
+in dbforge-resident-config. Existing sessions keep their lease. A new job
+uses the new address. Deploy the runner manifests before using this workflow.
 Kubernetes stops the sidecar when the runner exits and removes the completed Job
 after five minutes. The next runner gets a new Pod and network namespace.
 
