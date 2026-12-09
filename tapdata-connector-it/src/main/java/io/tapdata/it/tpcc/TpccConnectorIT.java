@@ -22,15 +22,12 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -244,19 +241,12 @@ public abstract class TpccConnectorIT extends PerformanceConnectorIT {
         StreamReadFunction streamRead = require(this::tpccStreamReadFunction, "streamRead");
         List<String> tableIds = tables.values().stream().map(TapTable::getId).collect(Collectors.toList());
         StreamCapture capture = new StreamCapture();
-        capture.consumer = StreamReadConsumer.create((events, callbackOffset) -> {
-            if (events != null) {
-                capture.events.addAll(events);
-            }
-            capture.lastOffset.set(callbackOffset);
-            capture.signal.release();
-        });
+        capture.consumer = StreamReadConsumer.create(capture::accept);
         capture.thread = new Thread(() -> {
             try {
                 streamRead.streamRead(nodeContext(), tableIds, offset, 100, capture.consumer);
             } catch (Throwable throwable) {
-                capture.error.set(throwable);
-                capture.signal.release();
+                capture.fail(throwable);
             }
         }, "tap-it-tpcc-stream");
         capture.thread.setDaemon(true);
@@ -264,63 +254,38 @@ public abstract class TpccConnectorIT extends PerformanceConnectorIT {
 
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
         while (capture.consumer.getState() != StreamReadConsumer.STATE_STREAM_READ_STARTED
-                && capture.error.get() == null && System.nanoTime() < deadline) {
+                && capture.error == null && System.nanoTime() < deadline) {
             Thread.sleep(50L);
         }
-        assertNull(capture.error.get(), () -> "TPCC streamRead failed to start: " + capture.error.get());
+        assertNull(capture.error, () -> "TPCC streamRead failed to start: " + capture.error);
         assertTrue(capture.thread.isAlive(), "TPCC streamRead thread should remain active after startup");
         return capture;
     }
 
     private void waitForWorkload(StreamCapture capture, String description) throws InterruptedException {
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(config().getTimeoutSeconds());
-        while (System.nanoTime() < deadline) {
-            Throwable error = capture.error.get();
-            assertNull(error, () -> description + " stream failed: " + error);
-            List<TapEvent> events = capture.snapshot();
-            Set<String> changedTables = changedTables(events);
-            if (recordEventCount(events) >= config().getMinimumEvents()
-                    && changedTables.size() >= config().getMinimumChangedTables()) {
-                assertNotNull(capture.lastOffset.get(), description + " should advance the stream offset");
-                return;
-            }
-            capture.signal.tryAcquire(1, TimeUnit.SECONDS);
-        }
-
-        List<TapEvent> events = capture.snapshot();
-        Set<String> changedTables = changedTables(events);
-        assertTrue(recordEventCount(events) >= config().getMinimumEvents(),
-                description + " should produce at least " + config().getMinimumEvents()
-                        + " record events, got " + recordEventCount(events));
-        assertTrue(changedTables.size() >= config().getMinimumChangedTables(),
-                description + " should change at least " + config().getMinimumChangedTables()
-                        + " tables, got " + changedTables);
-    }
-
-    private int recordEventCount(List<TapEvent> events) {
-        int count = 0;
-        for (TapEvent event : events) {
-            if (event instanceof TapRecordEvent) {
-                count++;
-            }
-        }
-        return count;
-    }
-
-    private Set<String> changedTables(List<TapEvent> events) {
-        Set<String> tables = new LinkedHashSet<>();
-        for (TapEvent event : events) {
-            if (event instanceof TapBaseEvent && event instanceof TapRecordEvent) {
-                String tableId = ((TapBaseEvent) event).getTableId();
-                if (tableId != null) {
-                    tables.add(normalize(tableId));
+        TpccConfig settings = config();
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(settings.getTimeoutSeconds());
+        synchronized (capture) {
+            while (capture.error == null && (capture.recordCount < settings.getMinimumEvents()
+                    || capture.changedTables.size() < settings.getMinimumChangedTables())) {
+                long remaining = deadline - System.nanoTime();
+                if (remaining <= 0) {
+                    break;
                 }
+                TimeUnit.NANOSECONDS.timedWait(capture, remaining);
             }
+            assertNull(capture.error, () -> description + " stream failed: " + capture.error);
+            assertTrue(capture.recordCount >= settings.getMinimumEvents(),
+                    description + " should produce at least " + settings.getMinimumEvents()
+                            + " record events, got " + capture.recordCount);
+            assertTrue(capture.changedTables.size() >= settings.getMinimumChangedTables(),
+                    description + " should change at least " + settings.getMinimumChangedTables()
+                            + " tables, got " + capture.changedTables);
+            assertNotNull(capture.lastOffset, description + " should advance the stream offset");
         }
-        return tables;
     }
 
-    private String normalize(String tableName) {
+    private static String normalize(String tableName) {
         return tableName == null ? null : tableName.toUpperCase();
     }
 
@@ -333,17 +298,33 @@ public abstract class TpccConnectorIT extends PerformanceConnectorIT {
     }
 
     private static final class StreamCapture {
-        private final List<TapEvent> events = Collections.synchronizedList(new ArrayList<>());
-        private final AtomicReference<Object> lastOffset = new AtomicReference<>();
-        private final AtomicReference<Throwable> error = new AtomicReference<>();
-        private final Semaphore signal = new Semaphore(0);
+        // The live workload runs to completion before assertions. Never retain row payloads here.
+        private long recordCount;
+        private final Set<String> changedTables = new LinkedHashSet<>();
+        private Object lastOffset;
+        private volatile Throwable error;
         private StreamReadConsumer consumer;
         private Thread thread;
 
-        private List<TapEvent> snapshot() {
-            synchronized (events) {
-                return new ArrayList<>(events);
+        private synchronized void accept(List<TapEvent> events, Object offset) {
+            if (events != null) {
+                for (TapEvent event : events) {
+                    if (event instanceof TapRecordEvent) {
+                        recordCount++;
+                        String tableId = ((TapBaseEvent) event).getTableId();
+                        if (tableId != null) {
+                            changedTables.add(normalize(tableId));
+                        }
+                    }
+                }
             }
+            lastOffset = offset;
+            notifyAll();
+        }
+
+        private synchronized void fail(Throwable throwable) {
+            error = throwable;
+            notifyAll();
         }
 
         private void stop() {
