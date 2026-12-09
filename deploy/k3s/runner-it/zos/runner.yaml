@@ -96,6 +96,7 @@ spec:
               env:
                 - {name: RUN_AS_ROOT, value: 'true'}
                 - {name: RUNNER_SCOPE, value: repo}
+                - {name: TAPDATA_ZOS_VPN_REQUIRED, value: 'true'}
                 - {name: REPO_URL, value: *repo}
                 - name: TAPDATA_ZOS_PASSWORD
                   valueFrom:
@@ -115,7 +116,7 @@ spec:
                 - {name: DISABLE_AUTOMATIC_DEREGISTRATION, value: 'true'}
                 - {name: https_proxy, value: *proxy}
                 - {name: http_proxy, value: *proxy}
-                - {name: no_proxy, value: 'localhost,127.0.0.1,172.19.9.249,nexus.tapdata.net,fileserver.tapdata.net,.svc,.cluster.local,.internal.tapdata.io'}
+                - {name: no_proxy, value: 'localhost,127.0.0.1,nexus.tapdata.net,fileserver.tapdata.net,.svc,.cluster.local,.internal.tapdata.io'}
               securityContext:
                 allowPrivilegeEscalation: false
                 capabilities: {drop: [NET_RAW]}
