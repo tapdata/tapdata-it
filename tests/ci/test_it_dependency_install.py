@@ -21,7 +21,7 @@ class DependencyInstallTest(unittest.TestCase):
         for step in (checkout, bootstrap):
             self.assertIn("if: inputs.install_enterprise_sql_core && github.repository == 'tapdata/tapdata-connectors-enterprise'", step)
         self.assertIn("repository: tapdata/tapdata-connectors\n", checkout)
-        self.assertIn("ref: 5ec89e425667ee8993c306391e7f92264f9f1748\n", checkout)
+        self.assertIn("ref: 8119d0e164ca1c444229ef15230f4271bb76a2bd\n", checkout)
         self.assertIn("persist-credentials: false", checkout)
         self.assertIn("path: .ci-deps/tapdata-connectors\n", checkout)
         self.assertIn("working-directory: .ci-deps/tapdata-connectors\n", bootstrap)
