@@ -457,7 +457,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: tapdata/tapdata-connectors
-          ref: 5ec89e425667ee8993c306391e7f92264f9f1748
+          ref: 8119d0e164ca1c444229ef15230f4271bb76a2bd
           path: .ci-deps/tapdata-connectors
           persist-credentials: false
           # Keep every POM so Maven can collect the reactor before applying -pl.
