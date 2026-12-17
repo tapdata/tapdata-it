@@ -1,0 +1,52 @@
+"""Independent DM TIME(6) to UTC clock oracle for Doris string columns."""
+import re
+from datetime import datetime, timedelta
+
+
+def expected(value, offset):
+    if value is None:
+        return None
+    offset = offset or '+00:00'
+    if not re.fullmatch(r'[+-](?:0\d|1\d|2[0-3]):[0-5]\d', offset):
+        raise ValueError('invalid offset')
+    if not re.fullmatch(r'\d\d:\d\d:\d\d\.\d{6}', value):
+        raise ValueError('expected TIME(6)')
+    local = datetime.strptime(value, '%H:%M:%S.%f')
+    shift = timedelta(hours=int(offset[1:3]), minutes=int(offset[4:]))
+    return (local - shift if offset[0] == '+' else local + shift).strftime('%H:%M:%S.%f')
+
+
+def compare(source, target, timezone):
+    """Rows: (id, LT, ZL clock, ZL offset) and (id, LT, ZL). Return keys only."""
+    def index(rows):
+        result = {}
+        for key, *fields in rows:
+            if key in result:
+                raise ValueError('duplicate key')
+            result[key] = fields
+        if not result:
+            raise ValueError('empty snapshot')
+        return result
+
+    left, right = index(source), index(target)
+    errors = [(key, 'row') for key in left.keys() ^ right.keys()]
+    for key in left.keys() & right.keys():
+        clock, zoned, zone = left[key]
+        if zoned is not None and not zone:
+            raise ValueError('missing explicit offset')
+        lt, zl = right[key]
+        if expected(clock, timezone) != lt:
+            errors.append((key, 'LT'))
+        if expected(zoned, zone) != zl:
+            errors.append((key, 'ZL'))
+    return sorted(errors)
+
+
+if __name__ == '__main__':
+    import json
+    import sys
+
+    snapshot = json.load(sys.stdin)
+    differences = compare(snapshot['source'], snapshot['target'], snapshot['timezone'])
+    print(json.dumps({'rows': len(snapshot['source']), 'differences': differences}))
+    sys.exit(int(bool(differences)))
