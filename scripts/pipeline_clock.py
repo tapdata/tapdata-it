@@ -42,6 +42,15 @@ def compare(source, target, timezone):
     return sorted(errors)
 
 
+def diagnose(source, layers, timezone):
+    """First observed mismatch on independent UTC projections for one event."""
+    first = {}
+    for layer in ('source_event', 'pdk', 'engine', 'binding', 'readback'):
+        for key, field in compare(source, layers[layer], timezone):
+            first.setdefault((key, field), layer)
+    return sorted((key, field, layer) for (key, field), layer in first.items())
+
+
 if __name__ == '__main__':
     import json
     import sys

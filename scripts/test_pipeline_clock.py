@@ -18,3 +18,16 @@ class Clock(unittest.TestCase):
             compare(source * 2, [(1, None, None)], '')
         with self.assertRaises(ValueError):
             compare([], [], '')
+
+    def test_first_divergence(self):
+        from pipeline_clock import diagnose
+        good=[[1,'16:15:00.123456',None]]
+        bad=[[1,'16:15:00',None]]
+        source=[[1,'00:15:00.123456',None,None]]
+        trace={name:good for name in ('source_event','pdk','engine','binding','readback')}
+        self.assertEqual(diagnose(source,trace,'+08:00'),[])
+        trace.update(engine=bad,binding=bad,readback=bad)
+        self.assertEqual(diagnose(source,trace,'+08:00'),[(1,'LT','engine')])
+        del trace['pdk']
+        with self.assertRaises(KeyError):
+            diagnose(source,trace,'+08:00')
