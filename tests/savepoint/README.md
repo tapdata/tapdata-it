@@ -37,9 +37,9 @@ baseline backup, source node <database>sql and <database>-logparser in CDC.
 * `python3 "$LAB/round2.py"` uses sdl7_{r,c}{4,5,6}. Inspect raw callbacks
   separately for operation order, persistent offsets and delete images.
 * Run h3.py last with sdl7_h3 and SDL7_RESTART set to the isolated supervisor
-  executable. It receives namespace and Pod UID, must verify ownership and
+  executable. It receives stop or start, namespace and Pod UID, must verify ownership and
   /tmp/h3-hit, stop only the test Engine without flushing, remove /tmp/h3-arm,
-  then relaunch with fresh /tmp/ie-2.log and preserve /tmp/observed.tsv.
+  then on start relaunch with fresh /tmp/ie-2.log and preserve /tmp/observed.tsv.
 
 Provisioning, supervisor and cleanup are lab responsibilities. Hosted CI only
 checks recorded H1/H3 traces and the SQL/replay H2 case. A replay of 6 is

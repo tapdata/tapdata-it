@@ -15,7 +15,7 @@ from execute import write, read, observe, commit
 from snapshot import snap
 
 
-def durable(task):
+def durable(task, field=b"committedLsn"):
     offsets = []
     for value in task["attrs"]["syncProgress"].values():
         encoded = json.loads(value).get("streamOffset")
@@ -24,7 +24,7 @@ def durable(task):
         raw = gzip.decompress(base64.b64decode(encoded.removeprefix("_v2_tap_zip_")))
         data = base64.b64decode(raw.removeprefix(b"_tap_encode_"))
         (match,) = re.findall(
-            rb"committedLsn.{4}([A-F0-9]{8}:[A-F0-9]{8}:[A-F0-9]{4})", data, re.S
+            field + rb".{4}([A-F0-9]{8}:[A-F0-9]{8}:[A-F0-9]{4})", data, re.S
         )
         offsets.append(match.decode())
     if len(offsets) != 1:

@@ -30,11 +30,14 @@ try:
     ):
         raise ValueError("partial delivery window missed")
     note(db, "before crash", trace)
-    cutoff = durable(task_for(db, "at-hit"))
-    subprocess.run([restart, ns, uid], check=True, timeout=90)
+    task_for(db, "at-hit")
+    subprocess.run([restart, "stop", ns, uid], check=True, timeout=90)
 finally:
     conn("app", "rm -f /tmp/h3-arm")
 
+stopped = task_for(db, "after-kill")
+cutoff = {key: durable(stopped, key.encode()) for key in ("committedLsn", "replayLsn")}
+subprocess.run([restart, "start", ns, uid], check=True, timeout=90)
 deadline = time.monotonic() + 300
 while time.monotonic() < deadline:
     line = conn(
@@ -48,7 +51,7 @@ while time.monotonic() < deadline:
             for x in line.splitlines()
             if "Starting stream read" in x
         ]
-        if len(offsets) != 1 or offsets[0]["committedLsn"] != cutoff:
+        if len(offsets) != 1 or any(offsets[0][k] != v for k, v in cutoff.items()):
             raise ValueError("restore offset mismatch")
         note(db, "restored", offsets)
         close(db)
