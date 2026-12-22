@@ -1,0 +1,26 @@
+name: SQL Server savepoint
+on:
+  pull_request:
+    paths: ['tests/savepoint/**', '.github/workflows/savepoint.yml']
+  push:
+    branches: [main]
+    paths: ['tests/savepoint/**', '.github/workflows/savepoint.yml']
+permissions:
+  contents: read
+jobs:
+  source-and-replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Live SQL control and rollback, recorded delivery regression
+        run: bash tests/savepoint/run.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: savepoint-observations
+          path: |
+            tests/savepoint/source-*.txt
+            tests/savepoint/*.json
