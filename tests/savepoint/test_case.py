@@ -18,8 +18,25 @@ class Savepoint(unittest.TestCase):
             for field in ("IN", "OUT", "target", "source"):
                 with self.assertRaises(ValueError):
                     check({**data, field: [3, 4, 5, 99]})
-            for change in ({"durable": "00000000:00000000:0000"},
-                           {"marker": ""}, {"state": "stopped"}):
+            for change in (
+                {"durable": "00000000:00000000:0000"},
+                {"marker": ""},
+                {"state": "stopped"},
+            ):
                 with self.assertRaises(ValueError):
                     check({**data, **change})
             self.assertEqual(check(dict(data, OUT=[3, 3, 5, 99]))["OUT"], 1)
+
+
+class Recovery(unittest.TestCase):
+    def test_delivery_order_and_recovery(self):
+        for case, order in [("h1", [2, 1, 99]), ("h3", [6, 6, 7, 99])]:
+            sample = json.loads(
+                Path(__file__).with_name(f"sdl7_{case}-live.json").read_text()
+            )
+            for phase in ("IN", "OUT"):
+                self.assertEqual(sample[phase], order)
+            self.assertEqual(sample["source"], sorted(set(order)))
+            self.assertEqual(sample["target"], sample["source"])
+            self.assertGreaterEqual(sample["durable"], sample["marker"])
+            self.assertEqual(sample["state"], "running/CDC")
