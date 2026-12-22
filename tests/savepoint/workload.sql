@@ -1,0 +1,23 @@
+SET NOCOUNT ON;
+SET XACT_ABORT ON;
+IF @@TRANCOUNT <> 0 OR EXISTS (SELECT 1 FROM dbo.T)
+    THROW 51000, 'Requires an empty isolated table and no transaction', 1;
+BEGIN TRANSACTION;
+INSERT dbo.T VALUES (3);
+DECLARE @tx bigint = CURRENT_TRANSACTION_ID();
+IF $(Savepoint) = 1
+BEGIN
+    SAVE TRANSACTION before4;
+    INSERT dbo.T VALUES (4);
+    IF NOT EXISTS (SELECT 1 FROM dbo.T WHERE id=4)
+        THROW 51001, 'Window missed', 1;
+    ROLLBACK TRANSACTION before4;
+    IF EXISTS (SELECT 1 FROM dbo.T WHERE id=4) OR CURRENT_TRANSACTION_ID() <> @tx
+        THROW 51002, 'Partial rollback failed', 1;
+END;
+INSERT dbo.T VALUES (5);
+COMMIT TRANSACTION;
+BEGIN TRANSACTION;
+INSERT dbo.T VALUES (99);
+COMMIT TRANSACTION;
+SELECT id FROM dbo.T ORDER BY id;
