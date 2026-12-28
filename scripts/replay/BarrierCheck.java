@@ -5,7 +5,12 @@ public class BarrierCheck {
         Runner.port=Integer.parseInt(args[0]);
         Replay.Factory db=new Runner().replayConnections();
         Replay.Barrier check=(id,scenario,release)->{
-            try(Connection r=db.open()) { Replay.read(r,"p3x"+id,"[22=b]"); }
+            try(Connection r=db.open()) {
+                // Avoid scanning A's uncommitted row under locking READ COMMITTED.
+                String predicate = r.getMetaData().getDatabaseProductName().contains("SQL Server")
+                        ? " where id=22" : "";
+                Replay.read(r,"p3x"+id+predicate,"[22=b]");
+            }
             if(scenario.equals("G2_commit")) release.run();
         };
         Replay.one(db,1,"G2_commit",check,1000);

@@ -7,6 +7,12 @@ import static org.junit.platform.launcher.TagFilter.includeTags;
 public class Runner implements TransactionReplayIT {
     static int port;
     public Replay.Factory replayConnections(){
+        if (port == 0) {
+            String url = System.getenv("P3_SQLSERVER_URL");
+            if (url == null || !url.startsWith("jdbc:sqlserver://"))
+                throw new IllegalArgumentException("Expected an isolated SQL Server JDBC URL");
+            return () -> DriverManager.getConnection(url, System.getenv("P3_USER"), System.getenv("P3_PASSWORD"));
+        }
         return () -> DriverManager.getConnection("jdbc:postgresql://127.0.0.1:"+port+"/postgres?socketTimeout=10&connectTimeout=5","postgres",System.getenv("PGPASSWORD"));
     }
     public static void main(String[] args) {

@@ -5,8 +5,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 public class LostAck {
     public static void main(String[] args) throws Exception {
-        String url="jdbc:postgresql://127.0.0.1:"+Integer.parseInt(args[0])+"/postgres?socketTimeout=10&connectTimeout=5";
-        Replay.Factory db=()->DriverManager.getConnection(url,"postgres",System.getenv("PGPASSWORD"));
+        Runner.port=Integer.parseInt(args[0]);
+        Replay.Factory db=new Runner().replayConnections();
         AtomicInteger connections=new AtomicInteger();
         boolean[] seen={false};
         Replay.Factory wrapped=()->{
