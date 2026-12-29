@@ -37,7 +37,13 @@ public final class Replay {
         try (Statement st = r.createStatement()) {
             st.setQueryTimeout(5);
             try (ResultSet rs = st.executeQuery("select id,v from "+table+predicate+" order by id")) {
-                while (rs.next()) rows.add(rs.getInt(1)+"="+rs.getString(2));
+                while (rs.next()) {
+                    int key = rs.getInt(1);
+                    String value = rs.getString(2);
+                    if (key == 32 && !rs.wasNull())
+                        throw new AssertionError("G3 key 32 must contain SQL NULL");
+                    rows.add(key+"="+value);
+                }
             }
         }
         if (!rows.toString().equals(expected)) throw new AssertionError(rows+" vs "+expected);
