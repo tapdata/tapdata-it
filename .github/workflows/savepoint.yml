@@ -1,5 +1,6 @@
 name: SQL Server savepoint
 on:
+  workflow_dispatch:
   pull_request:
     paths: ['tests/savepoint/**', '.github/workflows/savepoint.yml']
   push:
@@ -10,7 +11,7 @@ permissions:
 jobs:
   source-and-replay:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -23,4 +24,3 @@ jobs:
           name: savepoint-observations
           path: |
             tests/savepoint/source-*.txt
-            tests/savepoint/*.json

@@ -1,6 +1,6 @@
 from execute import write, read, note, observe, commit
 from concurrent.futures import ThreadPoolExecutor, as_completed
-import time, sys, re, traceback
+import time, sys, traceback
 
 
 def tx(body):
@@ -18,9 +18,12 @@ def sample(db, expected, label):
         f.write(raw + "\n")
     missing = sorted(set(expected) - set(rows))
     extra = sorted(set(rows) - set(expected))
-    events = {}
-    for side in ["IN", "OUT"]:
-        events[side] = re.findall(r"\t" + side + r"\t([^\n]+)", raw)
+    events = {"IN": [], "OUT": []}
+    for line in raw.splitlines():
+        _, name, phase, event, _offset = line.split("\t", 4)
+        if name != db + "sql" or phase not in events or not event:
+            raise ValueError("unexpected observation")
+        events[phase].append(event)
     note(
         db,
         label,

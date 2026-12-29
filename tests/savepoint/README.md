@@ -9,7 +9,7 @@ LogParser callback and target observations. It cannot qualify a new Engine build
 For live integration, provision two disposable databases with empty
 dbo.T(id int PRIMARY KEY), separate empty PostgreSQL targets and unfiltered
 LogParser tasks. After both reach CDC, run the control first, then repeat with
-Savepoint=1 using `sqlcmd -b -d DATABASE -v Savepoint=0 -i workload.sql`.
+Savepoint=1 using `sqlcmd -b -d DATABASE -v Savepoint=1 -i workload.sql`.
 After 120 seconds export each task's observed data using control.json as schema.
 Use ordered source and target queries, all callback entry and return keys
 (including repeats), the commit LSN for 99 and that task's persisted committed
