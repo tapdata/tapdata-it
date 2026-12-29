@@ -17,7 +17,7 @@ def expected(value, offset):
 
 
 def compare(source, target, timezone):
-    """Rows: (id, LT, ZL clock, ZL offset) and (id, LT, ZL). Return keys only."""
+    """Rows: (id, LT, ZL clock, ZL offset) and (id, LT, ZL). Return (key, field) pairs, using row for missing keys."""
     def index(rows):
         result = {}
         for key, *fields in rows:
@@ -31,13 +31,13 @@ def compare(source, target, timezone):
     left, right = index(source), index(target)
     errors = [(key, 'row') for key in left.keys() ^ right.keys()]
     for key in left.keys() & right.keys():
-        clock, zoned, zone = left[key]
-        if zoned is not None and not zone:
+        source_lt, source_zl, zl_offset = left[key]
+        if source_zl is not None and not zl_offset:
             raise ValueError('missing explicit offset')
         lt, zl = right[key]
-        if expected(clock, timezone) != lt:
+        if expected(source_lt, timezone) != lt:
             errors.append((key, 'LT'))
-        if expected(zoned, zone) != zl:
+        if expected(source_zl, zl_offset) != zl:
             errors.append((key, 'ZL'))
     return sorted(errors)
 

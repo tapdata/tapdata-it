@@ -5,6 +5,7 @@ on:
       - '.github/workflows/connector-it-reusable.yml'
       - '.github/workflows/it-selection-regression.yml'
       - 'tests/ci/**'
+      - 'scripts/*pipeline_clock.py'
       - '.github/actions/maven-retry/**'
       - 'deploy/k3s/runner-it/**'
   push:
@@ -12,6 +13,7 @@ on:
       - '.github/workflows/connector-it-reusable.yml'
       - '.github/workflows/it-selection-regression.yml'
       - 'tests/ci/**'
+      - 'scripts/*pipeline_clock.py'
       - '.github/actions/maven-retry/**'
       - 'deploy/k3s/runner-it/**'
 permissions:
@@ -26,3 +28,4 @@ jobs:
           persist-credentials: false
       - run: kubectl kustomize deploy/k3s/runner-it > /dev/null
       - run: python3 -m unittest discover -s tests/ci -p 'test_*.py'
+      - run: python3 -m unittest scripts.test_pipeline_clock
