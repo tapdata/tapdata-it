@@ -1,5 +1,8 @@
 import unittest
-from pipeline_clock import expected, compare
+if __package__:
+    from .pipeline_clock import expected, compare, diagnose
+else:
+    from pipeline_clock import expected, compare, diagnose
 
 class Clock(unittest.TestCase):
     def test_boundary(self):
@@ -20,7 +23,6 @@ class Clock(unittest.TestCase):
             compare([], [], '')
 
     def test_first_divergence(self):
-        from pipeline_clock import diagnose
         good=[[1,'16:15:00.123456',None]]
         bad=[[1,'16:15:00',None]]
         source=[[1,'00:15:00.123456',None,None]]
