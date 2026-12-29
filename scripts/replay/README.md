@@ -4,11 +4,9 @@ Use JDK 17, Maven, Python 3 and PostgreSQL binaries (initdb, pg_ctl and psql on 
 
 ```sh
 mvn -B -pl tapdata-connector-it -am package -DskipTests
-mvn dependency:get -Dartifact=org.junit.platform:junit-platform-launcher:1.8.1
-mvn dependency:get -Dartifact=org.junit.jupiter:junit-jupiter-engine:5.8.1
+mvn dependency:get -Dartifact=org.junit.platform:junit-platform-launcher:1.9.2
 mvn dependency:get -Dartifact=org.postgresql:postgresql:42.7.5
-cd scripts/replay
-bash check.sh
+bash scripts/replay/check.sh
 ```
 
 Implement TransactionReplayIT on a ConnectorIT fixture with three independent JDBC connections to the same isolated schema. Select tag p3. The fixture owns its lease. Replay creates and drops two unique tables per scenario. External G2 callbacks must return promptly and signal asynchronously if needed. The timeout bounds the wait after callback return.
@@ -33,6 +31,6 @@ inventory before and after the suite and prints server and driver versions.
 Compare the schedule digest with the PostgreSQL run. Both suites validate
 each observed event against the same ordered expectations before hashing.
 
-Set P3_EVIDENCE_DIR to a new directory path to retain the verified event,
-barrier and lost acknowledgement records. Capture the console summary
+Set P3_EVIDENCE_DIR to a new directory path to retain available event,
+barrier and lost acknowledgement records, stage and exit status. Failed runs include filtered diagnostics when available. Capture the console summary
 separately for the normalized digest and inventory checks.

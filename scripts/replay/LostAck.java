@@ -21,6 +21,7 @@ public class LostAck {
                     if(!table[0].matches("p3x[0-9a-f]{32}")) throw new AssertionError();
                     try(Connection reader=db.open()){ Replay.read(reader,table[0],"[1=100]"); }
                     seen[0]=true;
+                    c.close(); // cleanup rollback must not replace the uncertain commit error
                     throw new SQLTransientConnectionException("ack withheld","08007");
                 }
                 return value;
@@ -28,7 +29,7 @@ public class LostAck {
         };
         try { Replay.one(wrapped,1,"G1"); throw new AssertionError("accepted unknown commit"); }
         catch(SQLTransientConnectionException e){
-            if(!seen[0] || !"08007".equals(e.getSQLState())) throw e;
+            if(e.getSuppressed().length == 0 || !(e.getSuppressed()[0] instanceof SQLException) || !seen[0] || !"08007".equals(e.getSQLState())) throw e;
             System.out.println("G1 independent_read=[1=100] driver_result=08007");
         }
     }
