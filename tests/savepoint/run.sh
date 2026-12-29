@@ -14,7 +14,7 @@ sqlcmd() {
 }
 for i in {1..60}; do
   if sqlcmd -Q 'SELECT 1' >/dev/null 2>&1; then break; fi
-  if (( i == 60 )); then echo 'SQL Server readiness timed out' >&2; exit 1;
+  if (( i == 60 )); then echo 'SQL Server readiness timed out' >&2; exit 1; fi
   sleep 2
 done
 for mode in 0 1; do
