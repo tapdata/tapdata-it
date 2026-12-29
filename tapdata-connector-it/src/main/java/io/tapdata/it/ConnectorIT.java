@@ -566,7 +566,10 @@ public abstract class ConnectorIT {
         }
         long start = System.currentTimeMillis();
         // 兜底清理本次用例残留表（即使断言失败也执行；旁路 drop 不经过 connector）
-        dropResidualTables();
+        // Replay owns its tables and drops both in finally. Keep verifier and connector teardown.
+        if (testInfo.getTestMethod().map(m -> m.getDeclaringClass() != io.tapdata.it.replay.TransactionReplayIT.class).orElse(true)) {
+            dropResidualTables();
+        }
         // 旁路验证器清理（连接池/MongoClient 归属 connector，close 仅释放旁路侧资源）
         if (verifier != null) {
             try {
