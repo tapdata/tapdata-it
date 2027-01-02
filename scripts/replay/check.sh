@@ -14,7 +14,7 @@ finish() {
     local status=$?
     set +e
     if [[ -n $evidence ]]; then
-        for report in fresh.txt ack.txt barrier.txt diagnostics.txt; do
+        for report in fresh.txt ack.txt barrier.txt timing.txt diagnostics.txt; do
             if [[ -f "$w/$report" ]]; then cp "$w/$report" "$evidence/"; fi
         done
         printf 'stage=%s\nexit=%s\n' "$(cat "$w/stage")" "$status" > "$evidence/status.txt"
@@ -47,6 +47,6 @@ done
 copy_jar postgresql postgresql 42.7.5
 copy_jar apiguardian apiguardian-api 1.1.2
 copy_jar opentest4j opentest4j 1.2.0
-cp SqlInventory.java BarrierCheck.java Runner.java LostAck.java run.sh verify.py "$w"
+cp SqlInventory.java G2Timing.java BarrierCheck.java Runner.java LostAck.java run.sh verify.py "$w"
 if [[ ${1:-postgres} == sqlserver ]]; then cp "$MSSQL_JAR" "$w/lib/"; fi
 bash "$w/run.sh" "$w/lib/*" "${1:-postgres}"
