@@ -9,7 +9,7 @@ finish() {
     set +e
     if (( status != 0 )); then
         # Keep only generated replay records, never JDBC messages or connection details.
-        for name in runner barrier-error status; do
+        for name in runner barrier-error timing-error status; do
             if [[ -f "$work/$name" ]]; then
                 grep -Ex '[a-f0-9]{32} (G1|G2_commit|G2_rollback|G2_timeout|G3|G4) (FAILED|BLOCKED) [][a-zA-Z0-9.=|, _-]* [A-Za-z0-9_$]+' "$work/$name" >> diagnostics.txt
                 sed -nE 's/^Exception in thread "main" ([a-zA-Z0-9_.$]+).*/\1/p' "$work/$name" >> diagnostics.txt
@@ -28,7 +28,7 @@ finish() {
     exit "$status"
 }
 trap finish EXIT
-javac -cp "$1" -d "$work" Runner.java BarrierCheck.java LostAck.java
+javac -cp "$1" -d "$work" Runner.java G2Timing.java BarrierCheck.java LostAck.java
 stage database
 if [[ ${2:-postgres} == sqlserver ]]; then
     : "${P3_SQLSERVER_URL:?}" "${P3_USER:?}" "${P3_PASSWORD:?}"
@@ -46,6 +46,9 @@ java -cp "$work:$1" io.tapdata.it.replay.Runner "$port" >fresh.txt 2>"$work/runn
 stage barrier
 java -cp "$work:$1" io.tapdata.it.replay.BarrierCheck "$port" >barrier.txt 2> "$work/barrier-error"
 grep -Ex "[a-f0-9]{32} G2_(commit|rollback) BLOCKED B.commit\[22=b\] SQLTimeoutException" "$work/barrier-error" >>barrier.txt
+stage timing
+java -cp "$work:$1" io.tapdata.it.replay.G2Timing "$port" >timing.txt 2>"$work/timing-error"
+grep -Ex "[a-f0-9]{32} G2_commit BLOCKED B.commit\[22=b\] SQLTimeoutException" "$work/timing-error" >>timing.txt
 stage lost-ack
 java -cp "$work:$1" io.tapdata.it.replay.LostAck "$port" >"$work/ack" 2> "$work/status"
 grep -Ex "[a-f0-9]{32} G1 BLOCKED  SQLTransientConnectionException" "$work/status" > ack.txt

@@ -34,3 +34,21 @@ each observed event against the same ordered expectations before hashing.
 Set P3_EVIDENCE_DIR to a new directory path to retain available event,
 barrier and lost acknowledgement records, stage and exit status. Failed runs include filtered diagnostics when available. Capture the console summary
 separately for the normalized digest and inventory checks.
+
+## G2 commit timing
+
+The separate `timing.txt` check adds two pairs of G2 commit attempts. Each
+callback verifies B through another connection (only key 22 on SQL Server)
+and both rows through A. A second thread must observe the replay thread in
+`TIMED_WAITING` at `Replay.one → CountDownLatch.await` before invoking the
+release callback. A missed sample fails the check. This probe targets the
+JDK 17 platform-thread implementation of this latch, not a generic JDBC wait.
+
+Each row records monotonic nanoseconds relative to that attempt only.
+`B22_A11+22` marks the completed reads, `await` the sampled wait,
+`release` the call to signal, `commit` and `ack` entry and successful return
+of A's JDBC commit, and `rollback` entry to final cleanup. The withheld
+control requires a barrier timeout, zero release/commit/ack, and at least
+250 ms from the completed reads to cleanup. This interval includes callback
+overhead. It is not the time spent inside await. Match results by run ID
+and check the suite exit status. These are source observations only.

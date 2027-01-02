@@ -23,6 +23,32 @@ def verify(lines,ids):
         observed.append(body[:-len(' cleanup=closed')])
     if observed[:6]!=observed[6:]: raise ValueError("round mismatch")
     return hashlib.sha256('\n'.join(observed[:6]).encode()).hexdigest()
+
+def verify_timing(lines, ids):
+    if len(lines) != 8:
+        raise ValueError("timing count")
+    for i in range(2):
+        success, signaled, withheld = lines[3*i:3*i+3]
+        for mode, line in (("SIGNALED", signaled), ("WITHHELD", withheld)):
+            record = re.fullmatch(
+                r'([a-f0-9]{32}) ([12]) (SIGNALED|WITHHELD) B22_A11\+22_ns=(\d+) '
+                r'await_ns=(\d+) release_ns=(\d+) commit_ns=(\d+) ack_ns=(\d+) rollback_ns=(\d+)', line)
+            if not record or record[2] != str(i+1) or record[3] != mode or record[1] in ids:
+                raise ValueError("timing identity")
+            uid = record[1]
+            ids.add(uid)
+            seen, wait, release, commit, ack, cleanup = map(int, record.groups()[3:])
+            if not 0 < seen < wait < cleanup:
+                raise ValueError("wait order")
+            if mode == "SIGNALED":
+                if not wait < release < commit < ack < cleanup:
+                    raise ValueError("commit order")
+                if success != f"{uid} {i+1} {expected[1]} cleanup=closed":
+                    raise ValueError("signaled readback")
+            elif (release or commit or ack or cleanup - seen < 250_000_000
+                  or lines[6+i] != f"{uid} G2_commit BLOCKED B.commit[22=b] SQLTimeoutException"):
+                raise ValueError("withheld signal")
+
 if __name__=='__main__':
     ids=set()
     for f in ['fresh.txt']:
@@ -44,3 +70,18 @@ if __name__=='__main__':
                 or not re.fullmatch(r'[a-f0-9]{32} '+scenario+r' BLOCKED B.commit\[22=b\] SQLTimeoutException', barrier[4+i])):
             raise ValueError(scenario+" barrier")
     print("external release and withheld signal matched")
+
+    timing = Path("timing.txt").read_text().splitlines()
+    ids.update(line.split()[0] for line in (barrier[0], barrier[2], barrier[4], barrier[5]))
+    ids.add(Path("ack.txt").read_text().split()[0])
+    verify_timing(timing, ids.copy())
+    for index, field, value in [(1, "await", 0), (1, "release", 0), (1, "commit", 1),
+                                (1, "ack", 0), (2, "commit", 1), (2, "rollback", 250_000_000)]:
+        altered = timing.copy()
+        altered[index] = re.sub(field+r"_ns=\d+", f"{field}_ns={value}", altered[index])
+        try:
+            verify_timing(altered, ids.copy())
+        except ValueError:
+            continue
+        raise ValueError("timing mutation accepted: "+field)
+    print("G2_commit: two waits released before commit, two withheld, 6 timing mutations rejected")
